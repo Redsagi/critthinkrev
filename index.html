@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GED0073 — Logic Quiz Bank</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --ink:#151b16; --panel:#1c241d; --panel2:#222b23; --line:#3a4a3c;
+    --chalk:#EDEAE0; --chalk-dim:#b9c2b6; --yellow:#E8C468; --red:#C1543C; --teal:#6FA98A; --green:#7FB88A; --purple:#B79FD1;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --serif: Georgia,'Iowan Old Style','Palatino Linotype',serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--ink);color:var(--chalk);font-family:var(--serif);}
+  .texture{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.05;
+    background-image:linear-gradient(var(--chalk) 1px,transparent 1px),linear-gradient(90deg,var(--chalk) 1px,transparent 1px);
+    background-size:42px 42px;}
+  .app{position:relative;z-index:1;display:flex;min-height:100vh;}
+
+  .sidebar{width:290px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+  .brand{margin-bottom:18px;padding-bottom:16px;border-bottom:1px dashed var(--line);}
+  .brand .code{font-family:var(--mono);color:var(--yellow);font-size:12px;letter-spacing:.12em;text-transform:uppercase;}
+  .brand h1{font-family:var(--serif);font-size:20px;line-height:1.25;margin:6px 0 4px;}
+  .brand .sub{font-size:12px;color:var(--chalk-dim);font-family:var(--mono);}
+
+  .nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;
+    color:var(--chalk-dim);font-family:var(--serif);font-size:14px;padding:9px 10px;border-radius:6px;cursor:pointer;margin-bottom:2px;}
+  .nav-item .badge{font-family:var(--mono);font-size:10px;width:24px;height:24px;flex-shrink:0;border-radius:5px;
+    display:flex;align-items:center;justify-content:center;border:1px solid var(--line);color:var(--chalk-dim);}
+  .nav-item:hover{background:var(--panel2);color:var(--chalk);}
+  .nav-item.active{background:var(--panel2);color:var(--yellow);}
+  .nav-item.active .badge{background:var(--yellow);color:var(--ink);border-color:var(--yellow);}
+  .nav-item.overall .badge{color:var(--purple);border-color:var(--purple);}
+  .nav-item.overall.active .badge{background:var(--purple);color:var(--ink);border-color:var(--purple);}
+  .nav-item .score-pill{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--chalk-dim);}
+  .nav-item.done .score-pill{color:var(--green);}
+  .nav-divider{height:1px;background:var(--line);margin:14px 4px;}
+
+  .main{flex:1;min-width:0;padding:36px 46px 80px;max-width:940px;}
+  @media(max-width:900px){.app{flex-direction:column;}.sidebar{width:100%;height:auto;position:relative;}.main{padding:22px 18px 60px;}}
+
+  .hero{margin-bottom:22px;}
+  .eyebrow{font-family:var(--mono);font-size:12px;color:var(--yellow);text-transform:uppercase;letter-spacing:.12em;}
+  .eyebrow.purple{color:var(--purple);}
+  h2.title{font-family:var(--serif);font-size:30px;margin:8px 0 6px;line-height:1.2;}
+  .deck{color:var(--chalk-dim);font-size:14.5px;max-width:70ch;}
+
+  .scorebar{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:18px 0 24px;flex-wrap:wrap;}
+  .scorebar .num{font-family:var(--mono);font-size:22px;color:var(--yellow);}
+  .scorebar .lbl{font-family:var(--mono);font-size:11px;color:var(--chalk-dim);text-transform:uppercase;letter-spacing:.08em;}
+  .track{flex:1;min-width:120px;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;}
+  .fill{height:100%;background:linear-gradient(90deg,var(--teal),var(--yellow));width:0%;transition:width .3s;}
+  .resetbtn{font-family:var(--mono);font-size:11px;background:none;border:1px solid var(--line);color:var(--chalk-dim);
+    padding:7px 12px;border-radius:6px;cursor:pointer;}
+  .resetbtn:hover{border-color:var(--red);color:var(--red);}
+
+  .qcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px;}
+  .qmeta{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--teal);margin-bottom:8px;display:flex;gap:10px;flex-wrap:wrap;}
+  .qmeta .modtag{color:var(--purple);}
+  .qtext{font-size:15.5px;line-height:1.6;margin-bottom:14px;}
+  .qtext .sym{font-family:var(--mono);font-size:15px;background:var(--panel2);padding:2px 6px;border-radius:4px;}
+
+  .options{display:flex;flex-direction:column;gap:8px;}
+  .opt{
+    text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--chalk);
+    padding:10px 14px;border-radius:8px;cursor:pointer;font-family:var(--serif);font-size:14.5px;
+    display:flex;align-items:center;gap:10px;transition:all .12s;
+  }
+  .opt:hover:not(.locked){border-color:var(--yellow);}
+  .opt .letter{font-family:var(--mono);font-size:11px;width:20px;height:20px;flex-shrink:0;border-radius:50%;
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--chalk-dim);}
+  .opt.correct{border-color:var(--green);background:rgba(127,184,138,.12);}
+  .opt.correct .letter{background:var(--green);color:var(--ink);border-color:var(--green);}
+  .opt.wrong{border-color:var(--red);background:rgba(193,84,60,.12);}
+  .opt.wrong .letter{background:var(--red);color:var(--ink);border-color:var(--red);}
+  .opt.locked{cursor:default;}
+  .opt.dim{opacity:.55;}
+
+  .explain{display:none;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;
+    color:var(--chalk-dim);line-height:1.65;}
+  .explain.show{display:block;}
+  .explain b{color:var(--chalk);}
+  .explain .sym{font-family:var(--mono);color:var(--chalk);}
+
+  .footer-nav{display:flex;justify-content:space-between;margin-top:26px;}
+  .navbtn{font-family:var(--mono);font-size:12px;background:var(--panel);border:1px solid var(--line);color:var(--chalk);
+    padding:10px 16px;border-radius:8px;cursor:pointer;}
+  .navbtn:hover{border-color:var(--yellow);color:var(--yellow);}
+
+  .overview-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px;}
+  .overview-card.hero-card{border-color:var(--purple);background:linear-gradient(180deg,rgba(183,159,209,.08),transparent);}
+  .type-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .type-tag{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);
+    padding:3px 9px;border-radius:14px;color:var(--chalk-dim);}
+  .startbtn{margin-top:14px;font-family:var(--mono);font-size:13px;background:var(--yellow);color:var(--ink);
+    border:none;padding:11px 18px;border-radius:8px;cursor:pointer;font-weight:bold;margin-right:8px;}
+  .startbtn:hover{opacity:.9;}
+  .startbtn.ghost{background:none;border:1px solid var(--purple);color:var(--purple);}
+  .startbtn.ghost:hover{background:var(--purple);color:var(--ink);}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+</style>
+</head>
+<body>
+<div class="texture"></div>
+<div class="app">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main" id="main"></main>
+</div>
+
+<script>
+/* ===================== QUESTION BANK ===================== */
+/* Notation matches course convention: ∙ = AND, ν = OR, ⊃ = conditional (if...then), ≡ = biconditional, ~ = NOT */
+
+const quizData = [
+{num:1, title:"Introduction to Philosophy and Logic", types:["Reasoning type (deductive/inductive)","Branch matching","Definitions"],
+ questions:[
+  {q:"Classify the reasoning: \"Every metal I've tested conducts electricity, so all metals conduct electricity.\"",
+   options:["Deductive","Inductive","Neither — it's not an argument","Both equally"], correct:1,
+   explain:"<b>Inductive.</b> It generalizes from observed cases to a universal claim — probable, not guaranteed."},
+  {q:"Classify the reasoning: \"All squares have four sides. This shape is a square. Therefore, it has four sides.\"",
+   options:["Inductive","Deductive","Fallacious","Circular"], correct:1,
+   explain:"<b>Deductive.</b> If both premises are true, the conclusion follows with logical necessity."},
+  {q:"Which branch of philosophy studies the nature of reality and existence?",
+   options:["Epistemology","Ethics","Metaphysics","Aesthetics"], correct:2,
+   explain:"<b>Metaphysics</b> asks 'what is real / what exists?'"},
+  {q:"Which branch of philosophy asks 'How do we know what we know?'",
+   options:["Metaphysics","Epistemology","Political Philosophy","Logic"], correct:1,
+   explain:"<b>Epistemology</b> is the study of knowledge and belief."},
+  {q:"'Philosophy' comes from Greek roots meaning:",
+   options:["Search for truth","Love of wisdom","Study of nature","Art of debate"], correct:1,
+   explain:"Philo (love) + Sophia (wisdom) = <b>'love of wisdom.'</b>"},
+  {q:"A survey of 1,000 randomly selected people finds most prefer tea, and the report concludes 'most people prefer tea.' This is:",
+   options:["Deductive reasoning","Inductive reasoning","A categorical syllogism","An informal fallacy only"], correct:1,
+   explain:"Survey-based generalizations are classic <b>inductive</b> reasoning."},
+  {q:"True or False: A deductive argument's conclusion is automatically certain, no matter what.",
+   options:["True","False"], correct:1,
+   explain:"<b>False.</b> Certainty only holds IF the premises are true AND the structure is valid."},
+  {q:"Which branch of philosophy studies justice, power, and governance?",
+   options:["Aesthetics","Political Philosophy","Logic","Epistemology"], correct:1,
+   explain:"<b>Political Philosophy</b> deals with the state, justice, authority, and governance."}
+ ]},
+
+{num:2, title:"Ideas and Terms", types:["Term type (univocal/equivocal/analogous)","Quantity (universal/particular/singular)","Comprehension vs. extension"],
+ questions:[
+  {q:"The word \"cat\" is used with exactly the same meaning in every sentence. This term is:",
+   options:["Equivocal","Univocal","Analogous","Singular"], correct:1,
+   explain:"<b>Univocal</b> — same meaning across all its uses."},
+  {q:"\"Bank\" (a financial institution) vs. \"bank\" (side of a river) — this term is:",
+   options:["Univocal","Analogous","Equivocal","Universal"], correct:2,
+   explain:"<b>Equivocal</b> — completely unrelated meanings sharing the same word."},
+  {q:"\"Healthy food\" causes health; a \"healthy person\" has health. \"Healthy\" here is:",
+   options:["Univocal","Equivocal","Analogous","Particular"], correct:2,
+   explain:"<b>Analogous</b> — partly the same, partly different meaning."},
+  {q:"\"All students passed the exam.\" The term \"students\" here is:",
+   options:["Singular","Particular","Universal","Equivocal"], correct:2,
+   explain:"<b>Universal</b> — refers to ALL members of the class."},
+  {q:"\"Some students passed the exam.\" The term \"students\" here is:",
+   options:["Universal","Particular","Singular","Analogous"], correct:1,
+   explain:"<b>Particular</b> — refers to only SOME members of the class."},
+  {q:"\"Socrates is wise.\" The term \"Socrates\" is:",
+   options:["Universal","Particular","Singular","Univocal only"], correct:2,
+   explain:"<b>Singular</b> — refers to exactly one individual."},
+  {q:"Which term has MORE comprehension: \"animal\" or \"poodle\"?",
+   options:["Animal","Poodle","They're equal","Comprehension doesn't apply"], correct:1,
+   explain:"<b>Poodle</b> — packs in more required attributes, which is why it has LESS extension."},
+  {q:"As comprehension increases, extension:",
+   options:["Also increases","Decreases","Stays the same","Becomes undefined"], correct:1,
+   explain:"Comprehension and extension are inversely related."}
+ ]},
+
+{num:3, title:"Propositions and Arguments", types:["Proposition type ID","Premise/conclusion ID","Validity vs. soundness"],
+ questions:[
+  {q:"\"If it rains, the ground gets wet.\" This proposition is:",
+   options:["Categorical","Hypothetical","Disjunctive","Not a proposition"], correct:1,
+   explain:"<b>Hypothetical</b> — an 'if...then' conditional statement."},
+  {q:"\"It is either day or night.\" This proposition is:",
+   options:["Categorical","Hypothetical","Disjunctive","Singular"], correct:2,
+   explain:"<b>Disjunctive</b> — presents alternatives using 'either...or.'"},
+  {q:"\"All men are mortal.\" This proposition is:",
+   options:["Hypothetical","Disjunctive","Categorical","Conjunctive"], correct:2,
+   explain:"<b>Categorical</b> — directly asserts something about a subject class."},
+  {q:"Which of these is NOT a proposition?",
+   options:["\"The sky is blue.\"","\"Close the door.\"","\"No cats are dogs.\"","\"Some cars are electric.\""], correct:1,
+   explain:"Commands have no truth value, so they aren't propositions."},
+  {q:"In \"All humans are mortal. Socrates is a human. Therefore, Socrates is mortal.\" — what is the conclusion?",
+   options:["All humans are mortal","Socrates is a human","Socrates is mortal","There is no conclusion"], correct:2,
+   explain:"The conclusion is signaled by 'therefore': <b>\"Socrates is mortal.\"</b>"},
+  {q:"True or False: A valid argument can have a false premise.",
+   options:["True","False"], correct:0,
+   explain:"<b>True.</b> Validity is purely about structure, not the truth of premises."},
+  {q:"True or False: A sound argument can have a false premise.",
+   options:["True","False"], correct:1,
+   explain:"<b>False.</b> Soundness requires BOTH valid structure AND true premises."},
+  {q:"\"Strength\" and \"weakness\" are terms used to evaluate:",
+   options:["Deductive arguments only","Inductive arguments","Categorical propositions only","Fallacies only"], correct:1,
+   explain:"<b>Inductive arguments</b> are evaluated by strength."},
+  {q:"\"All fish live in trees. Nemo is a fish. Therefore, Nemo lives in trees.\" This argument is:",
+   options:["Valid and sound","Valid but unsound","Invalid and unsound","Invalid but sound"], correct:1,
+   explain:"<b>Valid but unsound</b> — correct structure, but premise 1 is false."},
+  {q:"An argument's 'indicator words' like 'therefore' function to:",
+   options:["Prove the argument is true","Signal which statement is the conclusion","Guarantee validity","Make the argument inductive"], correct:1,
+   explain:"They're structural signposts pointing to the conclusion."}
+ ]},
+
+{num:4, title:"On Informal Arguments (Fallacies)", types:["Name-that-fallacy","Fallacy classification (relevance/ambiguity/presumption)"],
+ questions:[
+  {q:"\"You can't trust his climate data — he's not even a real scientist!\" This is:",
+   options:["Straw Man","Ad Hominem","Red Herring","Slippery Slope"], correct:1,
+   explain:"<b>Ad Hominem</b> — attacks the person's credentials instead of the data."},
+  {q:"A: \"We should regulate some pesticides.\" B: \"So you want to destroy all farming?!\" This is:",
+   options:["Straw Man","Appeal to Authority","Hasty Generalization","Red Herring"], correct:0,
+   explain:"<b>Straw Man</b> — misrepresents a moderate position as extreme."},
+  {q:"\"Let's not discuss the budget deficit — what about all the great jobs we created?\" This is:",
+   options:["Ad Hominem","Red Herring","Appeal to Authority","Straw Man"], correct:1,
+   explain:"<b>Red Herring</b> — distracts from the actual issue."},
+  {q:"\"A famous actor says this supplement cures illness, so it must work.\" This is:",
+   options:["Appeal to Authority","Hasty Generalization","Slippery Slope","Ad Hominem"], correct:0,
+   explain:"<b>Appeal to Authority</b> — fame isn't relevant medical expertise."},
+  {q:"\"I met two rude tourists from that country, so people from there are just rude.\" This is:",
+   options:["Slippery Slope","Red Herring","Hasty Generalization","Straw Man"], correct:2,
+   explain:"<b>Hasty Generalization</b> — a tiny, unrepresentative sample."},
+  {q:"\"If we let students redo one quiz, soon no one will ever study at all.\" This is:",
+   options:["Slippery Slope","Appeal to Authority","Ad Hominem","Red Herring"], correct:0,
+   explain:"<b>Slippery Slope</b> — assumes one step cascades to an extreme."},
+  {q:"Ad Hominem is generally classified under which fallacy family?",
+   options:["Fallacy of Ambiguity","Fallacy of Relevance","Fallacy of Presumption","None of these"], correct:1,
+   explain:"<b>Fallacy of Relevance</b> — character isn't relevant to the claim's truth."},
+  {q:"Straw Man is generally classified under which fallacy family?",
+   options:["Fallacy of Relevance","Fallacy of Ambiguity","Fallacy of Presumption","Fallacy of Composition"], correct:2,
+   explain:"<b>Fallacy of Presumption</b> — presumes a position never actually stated."},
+  {q:"Which fallacy family involves unclear or shifting word meanings?",
+   options:["Fallacy of Relevance","Fallacy of Ambiguity","Fallacy of Presumption","Fallacy of Authority"], correct:1,
+   explain:"<b>Fallacy of Ambiguity</b> — distorted by vague/equivocal language."}
+ ]},
+
+{num:5, title:"Categorical Propositions", types:["Standard form ID (A/E/I/O)","Distribution of terms"],
+ questions:[
+  {q:"\"All students are learners.\" What standard form is this?",
+   options:["A (Universal Affirmative)","E (Universal Negative)","I (Particular Affirmative)","O (Particular Negative)"], correct:0,
+   explain:"<b>A form:</b> 'All S are P.'"},
+  {q:"\"No reptiles are mammals.\" What standard form is this?",
+   options:["A","E","I","O"], correct:1, explain:"<b>E form:</b> 'No S are P.'"},
+  {q:"\"Some fruits are citrus.\" What standard form is this?",
+   options:["A","E","I","O"], correct:2, explain:"<b>I form:</b> 'Some S are P.'"},
+  {q:"\"Some workers are not managers.\" What standard form is this?",
+   options:["A","E","I","O"], correct:3, explain:"<b>O form:</b> 'Some S are not P.'"},
+  {q:"In an A proposition (\"All S are P\"), which term(s) are distributed?",
+   options:["Subject only","Predicate only","Both subject and predicate","Neither term"], correct:0,
+   explain:"A distributes the <b>subject only</b>."},
+  {q:"In an E proposition (\"No S are P\"), which term(s) are distributed?",
+   options:["Subject only","Predicate only","Both subject and predicate","Neither term"], correct:2,
+   explain:"E distributes <b>both terms</b>."},
+  {q:"In an I proposition (\"Some S are P\"), which term(s) are distributed?",
+   options:["Subject only","Predicate only","Both terms","Neither term"], correct:3,
+   explain:"I distributes <b>neither term</b>."},
+  {q:"In an O proposition (\"Some S are not P\"), which term(s) are distributed?",
+   options:["Subject only","Predicate only","Both terms","Neither term"], correct:1,
+   explain:"O distributes the <b>predicate only</b>."},
+  {q:"Which standard form is the \"Universal Negative\"?",
+   options:["A","E","I","O"], correct:1, explain:"<b>E</b> = Universal Negative."},
+  {q:"Which standard form is the \"Particular Affirmative\"?",
+   options:["A","E","I","O"], correct:2, explain:"<b>I</b> = Particular Affirmative."}
+ ]},
+
+{num:6, title:"Traditional Square of Opposition", types:["True/False opposition rules","Truth-value inference","Relationship identification"],
+ questions:[
+  {q:"Contraries cannot be true at the same time, but can be false at the same time.",
+   options:["True","False"], correct:0,
+   explain:"<b>True.</b> Contraries (A and E) can never both be true, but CAN both be false (e.g., 'some are, some aren't')."},
+  {q:"Subalternation is the relationship between the universal and particular of the same quality.",
+   options:["True","False"], correct:0,
+   explain:"<b>True.</b> A→I (both affirmative) and E→O (both negative) — same quality, different quantity."},
+  {q:"Subcontraries cannot both be true, but can both be false.",
+   options:["True","False"], correct:1,
+   explain:"<b>False</b> — reversed. Subcontraries (I and O) cannot both be FALSE, but CAN both be true."},
+  {q:"Contradictory propositions always have opposite truth values.",
+   options:["True","False"], correct:0,
+   explain:"<b>True.</b> If A is true, O is false, and vice versa (same for E and I)."},
+  {q:"If A (\"All dogs are loyal\") is TRUE, what is E (\"No dogs are loyal\")?",
+   options:["True","False","Undetermined"], correct:1,
+   explain:"<b>False.</b> A and E are contraries — cannot both be true."},
+  {q:"If A is TRUE, what is I (\"Some dogs are loyal\")?",
+   options:["True","False","Undetermined"], correct:0,
+   explain:"<b>True.</b> Subalternation: truth flows DOWN from A to I."},
+  {q:"If A is TRUE, what is O (\"Some dogs are not loyal\")?",
+   options:["True","False","Undetermined"], correct:1,
+   explain:"<b>False.</b> A and O are contradictories."},
+  {q:"If E is TRUE, what is I?",
+   options:["True","False","Undetermined"], correct:1,
+   explain:"<b>False.</b> E and I are contradictories."},
+  {q:"If I (\"Some students passed\") is FALSE, what is O (\"Some students did not pass\")?",
+   options:["True","False","Undetermined"], correct:0,
+   explain:"<b>True.</b> Subcontraries (I, O) cannot both be false."},
+  {q:"If O is FALSE, what is A?",
+   options:["True","False","Undetermined"], correct:0,
+   explain:"<b>True.</b> A and O are contradictories."},
+  {q:"What is the relationship between A and O?",
+   options:["Contrary","Subcontrary","Contradictory","Subalternation"], correct:2, explain:"<b>Contradictory.</b>"},
+  {q:"What is the relationship between A and E?",
+   options:["Contrary","Subcontrary","Contradictory","Subalternation"], correct:0, explain:"<b>Contrary.</b>"},
+  {q:"What is the relationship between I and O?",
+   options:["Contrary","Subcontrary","Contradictory","Subalternation"], correct:1, explain:"<b>Subcontrary.</b>"},
+  {q:"What is the relationship between A and I?",
+   options:["Contrary","Subcontrary","Contradictory","Subalternation"], correct:3, explain:"<b>Subalternation.</b>"},
+  {q:"If I is TRUE, what can you determine about A?",
+   options:["A is True","A is False","Undetermined"], correct:2,
+   explain:"<b>Undetermined.</b> Subalternation only flows DOWN, not up."}
+ ]},
+
+{num:7, title:"Logical Equivalence (Conversion, Obversion, Contraposition)", types:["Valid-forms recall","Perform the operation on a real sentence","'No contrapositive' trap"],
+ questions:[
+  {q:"Conversion (swapping subject and predicate) is logically valid for which forms?",
+   options:["A and O","E and I","A only","All four forms"], correct:1, explain:"<b>E and I</b> only."},
+  {q:"Obversion (flip quality + complement the predicate) is valid for:",
+   options:["A and O only","E and I only","All four forms (A, E, I, O)","No forms"], correct:2,
+   explain:"<b>All four forms</b> — universally safe."},
+  {q:"Contraposition (swap + complement both terms) is valid for which forms?",
+   options:["A and O","E and I","All four forms","I only"], correct:0,
+   explain:"<b>A and O</b> only — I propositions have NO valid contrapositive."},
+  {q:"What is the correct conversion of: \"Some shapes are squares.\"",
+   options:["Some squares are not shapes.","Some shapes are not squares.","Some squares are shapes.","All squares are shapes."], correct:2,
+   explain:"<b>\"Some squares are shapes.\"</b> I propositions convert with a simple subject/predicate swap."},
+  {q:"What is the correct conversion of: \"Some birds are flying animals.\"",
+   options:["Some flying animals are not birds.","All flying animals are birds.","Some flying animals are birds.","No flying animals are birds."], correct:2,
+   explain:"<b>\"Some flying animals are birds.\"</b> Straight swap, valid for I form."},
+  {q:"What is the correct obversion of: \"Some lawyers are not liars.\"",
+   options:["No lawyers are non-liars.","All lawyers are non-liars.","Some lawyers are not non-liars.","Some lawyers are non-liars."], correct:3,
+   explain:"<b>\"Some lawyers are non-liars.\"</b> O → flip quality to affirmative (I) + complement the predicate."},
+  {q:"What is the correct obversion of: \"Some birds are flying animals.\"",
+   options:["Some birds are non-flying animals.","All birds are not non-flying animals.","Some birds are not flying animals.","Some birds are not non-flying animals."], correct:3,
+   explain:"<b>\"Some birds are not non-flying animals.\"</b> I → flip quality to negative (O) + complement the predicate."},
+  {q:"What is the contrapositive of: \"Some animals are carnivorous.\"",
+   options:["Some animals are not carnivorous.","Some non-carnivorous are not non-animals.","Some carnivorous are not animals.","No contrapositive"], correct:3,
+   explain:"<b>No contrapositive.</b> This is an I proposition (particular affirmative) — contraposition is only valid for A and O forms."},
+  {q:"What is the contrapositive of: \"Some mechanical engineers are not teachers.\"",
+   options:["All non-teachers are not non-mechanical engineers.","Some non-mechanical engineers are non-teachers.","Some non-teachers are not non-mechanical engineers.","Some teachers are not non-mechanical engineers."], correct:2,
+   explain:"<b>\"Some non-teachers are not non-mechanical engineers.\"</b> O form: swap S/P and complement both, keep particular-negative structure."},
+  {q:"Convert \"No fish are mammals\" (E form). What is the valid result?",
+   options:["No mammals are fish","All mammals are fish","Some mammals are not fish","No fish are non-mammals"], correct:0,
+   explain:"<b>\"No mammals are fish.\"</b> Conversion is valid on E."},
+  {q:"Is converting \"All roses are flowers\" to \"All flowers are roses\" logically valid?",
+   options:["Yes, always valid","No — conversion is invalid on A propositions","Yes, but only if roses are red","No, because roses aren't flowers"], correct:1,
+   explain:"<b>No.</b> Conversion is NOT valid for A propositions."},
+  {q:"Obvert \"All dogs are mammals\" (A form). What is the result?",
+   options:["No dogs are non-mammals","No dogs are mammals","Some dogs are non-mammals","All non-mammals are non-dogs"], correct:0,
+   explain:"<b>\"No dogs are non-mammals.\"</b>"},
+  {q:"Contrapose \"All dogs are animals\" (A form). What is the result?",
+   options:["All animals are dogs","No dogs are non-animals","All non-animals are non-dogs","Some non-animals are dogs"], correct:2,
+   explain:"<b>\"All non-animals are non-dogs.\"</b>"},
+  {q:"Which operation ONLY swaps subject and predicate, without complementing anything?",
+   options:["Obversion","Conversion","Contraposition","Subalternation"], correct:1, explain:"<b>Conversion.</b>"}
+ ]},
+
+{num:8, title:"Categorical Syllogism", types:["Figure ID (1st–4th)","Mood ID (3-letter code)","Major/minor/middle term ID","Quantity of underlined term","Validity & rule violated"],
+ questions:[
+  {q:"What is the FIGURE of this syllogism? \"All acquired habits are operative habits. All vices are acquired habits. Therefore, all vices are acquired operative habits.\"",
+   options:["3rd Figure","4th Figure","2nd Figure","1st Figure"], correct:3,
+   explain:"<b>1st Figure.</b> Middle term ('acquired habits') is the subject of the major premise and the predicate of the minor premise (M-P / S-M)."},
+  {q:"What is the FIGURE of this syllogism? \"All junk foods are not healthy foods. All healthy foods are full of nutrition. Therefore, some full of nutrition are junk foods.\"",
+   options:["1st Figure","2nd Figure","4th Figure","3rd Figure"], correct:2,
+   explain:"<b>4th Figure.</b> Middle term ('healthy foods') is the predicate of the major premise and the subject of the minor premise (P-M / M-S)."},
+  {q:"What is the FIGURE of this syllogism? \"No immodest ladies are decent-looking ladies. Some decent-looking ladies are beautiful ladies. Therefore, some beautiful ladies are not immodest ladies.\"",
+   options:["2nd Figure","4th Figure","3rd Figure","1st Figure"], correct:1,
+   explain:"<b>4th Figure.</b> Major premise is P-M ('immodest ladies'-'decent-looking ladies'), minor premise is M-S ('decent-looking ladies'-'beautiful ladies')."},
+  {q:"What is the FIGURE of this syllogism? \"No fish are mammals. All whales are mammals. Therefore, no whales are fish.\"",
+   options:["1st Figure","2nd Figure","3rd Figure","4th Figure"], correct:1,
+   explain:"<b>2nd Figure.</b> Middle term ('mammals') is the predicate in BOTH premises (P-M / S-M)."},
+  {q:"What is the FIGURE of this syllogism? \"All squares are rectangles. All squares are quadrilaterals. Therefore, some quadrilaterals are rectangles.\"",
+   options:["1st Figure","2nd Figure","3rd Figure","4th Figure"], correct:2,
+   explain:"<b>3rd Figure.</b> Middle term ('squares') is the subject in BOTH premises (M-P / M-S)."},
+  {q:"What is the MOOD of this syllogism? \"No honest athletes are dirty players. Some basketball players are dirty players. Therefore, some basketball players are not honest athletes.\"",
+   options:["OEI","IEE","EIO","EOI"], correct:2,
+   explain:"<b>EIO.</b> Premise 1 = E ('No...are'), Premise 2 = I ('Some...are'), Conclusion = O ('Some...are not')."},
+  {q:"What is the MOOD of this syllogism? \"All metals are malleable. All trees are woods. Therefore, some woods are not stones.\"",
+   options:["IIO","AAI","AAO","AII"], correct:2,
+   explain:"<b>AAO.</b> Both premises are A form, conclusion is O form."},
+  {q:"What is the MOOD of this syllogism? \"All fundamental human rights are guaranteed by the Constitution. No fundamental human rights are absolute rights. Therefore, no absolute rights are guaranteed by the Constitution.\"",
+   options:["AEE","EEE","EAA","EAE"], correct:0,
+   explain:"<b>AEE.</b> Premise 1 = A, Premise 2 = E, Conclusion = E."},
+  {q:"What is the MOOD of this syllogism? \"Some students are athletes. All athletes are disciplined. Therefore, some students are disciplined.\"",
+   options:["AAI","IAI","IAO","AII"], correct:1,
+   explain:"<b>IAI.</b> Premise 1 = I, Premise 2 = A, Conclusion = I."},
+  {q:"What is the minor term in this syllogism? \"All senators and congressmen are legislators. Some legislators are deep-thinkers. Therefore, some deep-thinkers are senators and congressmen.\"",
+   options:["deep-thinkers","senators and congressmen","legislators"], correct:0,
+   explain:"The minor term is the <b>subject of the conclusion</b>: 'deep-thinkers.'"},
+  {q:"What is the major term in this syllogism? \"All textbooks are books intended for careful study. Some reference books are books intended for careful study. Therefore, some reference books are textbooks.\"",
+   options:["books intended for careful study","textbooks","reference books"], correct:1,
+   explain:"The major term is the <b>predicate of the conclusion</b>: 'textbooks.'"},
+  {q:"What is the middle term in this syllogism? \"All textbooks are books intended for careful study. Some reference books are books intended for careful study. Therefore, some reference books are textbooks.\"",
+   options:["textbooks","reference books","books intended for careful study"], correct:2,
+   explain:"The middle term appears in <b>both premises but never in the conclusion</b>: 'books intended for careful study.'"},
+  {q:"\"No tragic actors are idiots. Some comedians are not idiots. Therefore, some comedians are not <u>tragic actors</u>.\" What is the QUANTITY of the underlined term?",
+   options:["Universal","Particular"], correct:0,
+   explain:"<b>Universal.</b> 'Tragic actors' is the predicate of an O-form conclusion — O distributes the predicate, and distributed = universal quantity."},
+  {q:"\"All senators and congressmen are legislators. Some legislators are deep-thinkers. Therefore, some <u>deep-thinkers</u> are senators and congressmen.\" What is the QUANTITY of the underlined term?",
+   options:["Universal","Particular"], correct:1,
+   explain:"<b>Particular.</b> 'Deep-thinkers' is the subject of an I-form conclusion — I distributes neither term, so it's undistributed = particular quantity."},
+  {q:"\"All dogs are mammals.\" What is the QUANTITY of the underlined term \"<u>dogs</u>\"?",
+   options:["Universal","Particular"], correct:0,
+   explain:"<b>Universal.</b> 'Dogs' is the subject of an A-form proposition — A distributes the subject."},
+  {q:"Is this syllogism valid or invalid? \"Some parrots are not pests. All parrots are pets. Therefore, no pets are pests.\"",
+   options:["Valid","Invalid"], correct:1,
+   explain:"<b>Invalid</b> — Illicit Minor. 'Pets' is distributed in the conclusion (E form distributes both terms) but was NOT distributed in its premise (predicate of an A-form premise)."},
+  {q:"Is this syllogism valid or invalid? \"No tragic actors are idiots. Some comedians are not idiots. Therefore, some comedians are not tragic actors.\"",
+   options:["Invalid","Valid"], correct:0,
+   explain:"<b>Invalid</b> — Exclusive Premises. Both premises are negative (E and O), and no valid conclusion can be drawn from two negative premises."},
+  {q:"Is this syllogism valid or invalid? \"No reptiles are mammals. All snakes are reptiles. Therefore, no snakes are mammals.\"",
+   options:["Valid","Invalid"], correct:0,
+   explain:"<b>Valid.</b> Middle term 'reptiles' is distributed; only one negative premise with a matching negative conclusion; no illicit distribution."},
+  {q:"\"Some mammals are dogs. Some mammals are cats. Therefore, some dogs are cats.\" This syllogism commits:",
+   options:["Illicit Major","Exclusive Premises","Undistributed Middle","Existential Fallacy"], correct:2,
+   explain:"<b>Undistributed Middle</b> — 'mammals' is never distributed (both premises are I form)."},
+  {q:"\"All unicorns are horned. All horned creatures are mythical. Therefore, SOME unicorns are mythical.\" This commits:",
+   options:["Undistributed Middle","Illicit Major","Existential Fallacy","Exclusive Premises"], correct:2,
+   explain:"<b>Existential Fallacy</b> — two universal premises can't validly yield a particular conclusion."},
+  {q:"How many times must the middle term be distributed for a syllogism to be valid?",
+   options:["Zero times","At least once","Exactly twice","In both premises"], correct:1,
+   explain:"<b>At least once.</b>"},
+  {q:"A negative conclusion in a categorical syllogism requires:",
+   options:["Zero negative premises","Exactly one negative premise","Two negative premises","It doesn't matter"], correct:1,
+   explain:"<b>Exactly one</b> negative premise."}
+ ]},
+
+{num:9, title:"Hypothetical Syllogisms", types:["Conditional syllogism validity (word problems)","Disjunctive syllogism validity","Conjunctive syllogism validity","Modus ponens/tollens vs. fallacies"],
+ questions:[
+  {q:"Is this conditional syllogism VALID or INVALID? \"If there is smoke, then there is fire. There is fire. Therefore, there is smoke.\"",
+   options:["Valid","Invalid"], correct:1,
+   explain:"<b>Invalid</b> — Affirming the Consequent. The fire could have another cause."},
+  {q:"Is this conditional syllogism VALID or INVALID? \"If the rebels are patriots, then they are not traitors. But the rebels are traitors. Therefore, they are not patriots.\"",
+   options:["Valid","Invalid"], correct:0,
+   explain:"<b>Valid</b> — Modus Tollens. Denying the consequent ('not traitors' is false, since they ARE traitors) validly denies the antecedent ('not patriots')."},
+  {q:"Is this conditional syllogism VALID or INVALID? \"If the enemy shows himself at dawn, then you will give battle. But there was no battle. Consequently, the enemy did not show himself.\"",
+   options:["Invalid","Valid"], correct:1,
+   explain:"<b>Valid</b> — Modus Tollens. Denies the consequent ('no battle'), validly denies the antecedent."},
+  {q:"Is this conditional syllogism VALID or INVALID? \"If this theory withstands questions and criticisms, then it is a good theory. But it cannot withstand questions and criticisms. Then, it is not a good theory.\"",
+   options:["Invalid","Valid"], correct:0,
+   explain:"<b>Invalid</b> — Denying the Antecedent. It could still be a good theory for other reasons."},
+  {q:"Is this conditional syllogism VALID or INVALID? \"If you take a bath, you will feel clean. You did not feel clean. Therefore, you did not take a bath.\"",
+   options:["Invalid","Valid"], correct:1,
+   explain:"<b>Valid</b> — Modus Tollens. Denies the consequent, validly denies the antecedent."},
+  {q:"Is this conditional syllogism VALID or INVALID? \"If that person is not your relative, then he is not your father. But he is not your father. Therefore, he is not your relative.\"",
+   options:["Invalid","Valid"], correct:0,
+   explain:"<b>Invalid</b> — Affirming the Consequent (affirms 'not your father,' concludes 'not your relative')."},
+  {q:"Is this disjunctive syllogism VALID or INVALID? \"It is either seven or eight o'clock in the evening. But it is not seven o'clock. Therefore, it is eight o'clock.\"",
+   options:["Valid","Invalid"], correct:0,
+   explain:"<b>Valid.</b> Denying one disjunct validly affirms the other."},
+  {q:"Is this disjunctive syllogism VALID or INVALID? \"His statement is either true or false. But it is false. Therefore, it is not true.\"",
+   options:["Valid","Invalid"], correct:0,
+   explain:"<b>Valid.</b> Affirming 'false' validly denies 'true' for a genuine either/or pair."},
+  {q:"Is this conjunctive syllogism VALID or INVALID? \"You cannot be married and be a bachelor at the same time. But Sabas is married. Therefore, he cannot be a bachelor.\"",
+   options:["Invalid","Valid"], correct:1,
+   explain:"<b>Valid.</b> Affirming one conjunct ('married') validly denies the other ('bachelor')."},
+  {q:"Is this conjunctive syllogism VALID or INVALID? \"An individual cannot be in Quezon City and in Makati at the same time. But Flavio is not in Makati. Therefore, he is in Quezon City.\"",
+   options:["Valid","Invalid"], correct:1,
+   explain:"<b>Invalid.</b> Denying one conjunct does NOT validly affirm the other — Flavio could be somewhere else entirely (e.g., Manila). Conjunctive syllogism only works by AFFIRMING one to DENY the other, not the reverse."},
+  {q:"\"If it rains, the ground gets wet. It is raining. Therefore, the ground is wet.\" This is:",
+   options:["Modus Ponens (valid)","Modus Tollens (valid)","Affirming the Consequent (fallacy)","Denying the Antecedent (fallacy)"], correct:0,
+   explain:"<b>Modus Ponens</b> — affirms the antecedent, validly concludes the consequent."},
+  {q:"\"If it rains, the ground gets wet. The ground is wet. Therefore, it rained.\" This is:",
+   options:["Modus Ponens (valid)","Modus Tollens (valid)","Affirming the Consequent (fallacy)","Denying the Antecedent (fallacy)"], correct:2,
+   explain:"<b>Affirming the Consequent</b> — a FALLACY."},
+  {q:"In \"If P then Q,\" P is called the:",
+   options:["Consequent","Antecedent","Premise term","Middle term"], correct:1,
+   explain:"P is the <b>antecedent</b>; Q is the consequent."},
+  {q:"True or False: \"If P then Q\" logically means the same thing as \"If Q then P.\"",
+   options:["True","False"], correct:1,
+   explain:"<b>False.</b> Conditionals are one-directional."},
+  {q:"\"If you study, you'll pass. You passed. Therefore, you studied.\" This commits:",
+   options:["Modus Ponens","Modus Tollens","Affirming the Consequent","Denying the Antecedent"], correct:2,
+   explain:"<b>Affirming the Consequent</b> — passing doesn't prove studying was the cause."}
+ ]},
+
+{num:10, title:"Truth Table Analysis and Statement Forms", types:["Connective rules (∙ ν ⊃ ≡ ~)","Tautology/contradiction/contingency","Symbolic formula evaluation given A,B,C=T / X,Y,Z=F"],
+ questions:[
+  {q:"P ∙ Q (conjunction) is TRUE only when:",
+   options:["At least one is true","Both are true","Both are false","P is true, regardless of Q"], correct:1,
+   explain:"<span class='sym'>∙</span> (AND) requires <b>both</b> sides true."},
+  {q:"P ν Q (disjunction) is FALSE only when:",
+   options:["Both are true","At least one is true","Both are false","P is true and Q is false"], correct:2,
+   explain:"<span class='sym'>ν</span> (OR) is false only when <b>both</b> are false."},
+  {q:"P ⊃ Q (conditional) is FALSE only when:",
+   options:["P is false and Q is true","P is true and Q is false","Both are false","Both are true"], correct:1,
+   explain:"<span class='sym'>⊃</span> is false only when <b>P is true and Q is false</b>."},
+  {q:"P ≡ Q (biconditional) is TRUE when:",
+   options:["P and Q have the same truth value","P is true","Q is true","P and Q always differ"], correct:0,
+   explain:"<span class='sym'>≡</span> is true exactly when <b>both sides match</b>."},
+  {q:"\"P ν ~P\" is an example of a:",
+   options:["Contradiction","Contingency","Tautology","Conditional fallacy"], correct:2,
+   explain:"<b>Tautology</b> — always true."},
+  {q:"\"P ∙ ~P\" is an example of a:",
+   options:["Tautology","Contradiction","Contingency","Biconditional"], correct:1,
+   explain:"<b>Contradiction</b> — always false."},
+  {q:"A statement that is sometimes true and sometimes false, depending on the variables, is a:",
+   options:["Tautology","Contradiction","Contingency","Fallacy"], correct:2,
+   explain:"<b>Contingency.</b>"},
+  {q:"To prove an argument INVALID using a truth table, you need to find a row where:",
+   options:["All premises are false","The conclusion is true","All premises are true and the conclusion is false","P and Q are both true"], correct:2,
+   explain:"That row — <b>all premises true, conclusion false</b> — is what breaks validity."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: B ⊃ Y",
+   options:["True","False"], correct:1,
+   explain:"B=T, Y=F. T⊃F = <b>False</b> (the only case a conditional fails)."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: (A ν X) ⊃ (X ν B)",
+   options:["True","False"], correct:0,
+   explain:"AνX = TνF = T. XνB = FνT = T. T⊃T = <b>True</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: ~[(A ν B) ∙ (C ν X)] ⊃ ~Y",
+   options:["True","False"], correct:0,
+   explain:"(AνB)=T, (CνX)=TνF=T, so (AνB)∙(CνX)=T. ~T=F. ~Y=~F=T. F⊃T = <b>True</b> (vacuously)."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: ~(A ⊃ C) ν (X ∙ Z)",
+   options:["True","False"], correct:1,
+   explain:"A⊃C = T⊃T = T, so ~(A⊃C)=F. X∙Z=F∙F=F. Fν F = <b>False</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: (Z ν X) ⊃ (C ν B)",
+   options:["True","False"], correct:0,
+   explain:"ZνX = FνF = F. A false antecedent makes the whole conditional <b>True</b> automatically."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: (A ∙ C) ⊃ X",
+   options:["True","False"], correct:1,
+   explain:"A∙C = T∙T = T. T⊃X = T⊃F = <b>False</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: [(A ν B) ⊃ (C ν Z)] ∙ (~A ν C)",
+   options:["True","False"], correct:0,
+   explain:"AνB=T, CνZ=TνF=T, so first bracket = T⊃T = T. ~AνC = FνT = T. T∙T = <b>True</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: (X ν B) ⊃ (Y ν A)",
+   options:["True","False"], correct:0,
+   explain:"XνB = FνT = T. YνA = FνT = T. T⊃T = <b>True</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: (X ∙ Z) ν ~(B ∙ Y)",
+   options:["True","False"], correct:0,
+   explain:"X∙Z = F∙F = F. B∙Y = T∙F = F, so ~(B∙Y) = T. Fν T = <b>True</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE: ~[(Z∙~B) ⊃ (X∙Y)] ν ~(Z ν B)",
+   options:["True","False"], correct:1,
+   explain:"Z∙~B = F∙F = F. F⊃(X∙Y) is vacuously True, so ~[...] = F. ZνB = FνT = T, so ~(ZνB)=F. Fν F = <b>False</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE (harder — work bracket by bracket): {[(A∙B) ν (~B ν X)] ≡ [(X∙Y) ∙ ~(Y⊃A)]} ∙ ~(A∙X)",
+   options:["True","False"], correct:1,
+   explain:"Left of ≡: (A∙B)=T, (~BνX)=FνF=F, so Tν F=T. Right of ≡: (X∙Y)=F, ~(Y⊃A)=~(F⊃T)=~T=F, so F∙F=F. T≡F=F. Then ~(A∙X)=~(T∙F)=~F=T. F∙T = <b>False</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE (harder): {[(A∙C) ν (~B ν Z)] ≡ [(X ν C) ∙ ~(Y⊃Z)]} ∙ (A∙B)",
+   options:["True","False"], correct:1,
+   explain:"Left of ≡: (A∙C)=T, (~BνZ)=FνF=F, so Tν F=T. Right of ≡: (XνC)=FνT=T, (Y⊃Z)=F⊃F=T so ~(Y⊃Z)=F, so T∙F=F. T≡F=F. (A∙B)=T. F∙T = <b>False</b>."},
+  {q:"If A, B, and C are TRUE and X, Y, and Z are FALSE (harder): [(B ν Z) ∙ ~(A ν ~Y)] ≡ [(A ν ~Y) ⊃ ~(X∙Y)]",
+   options:["True","False"], correct:1,
+   explain:"AνY complement: Aν~Y = Tν T = T (since ~Y=T). Left: (BνZ)=T, ~(Aν~Y)=~T=F, so T∙F=F. Right: (Aν~Y)=T, X∙Y=F, ~(X∙Y)=T, so T⊃T=T. F≡T = <b>False</b>."}
+ ]}
+];
+
+/* ===================== APP STATE ===================== */
+let currentModule = 0; // 0 = home, 'overall' = mixed quiz, else module number
+let answers = {}; // {moduleNum: {qIndex: selectedOptionIndex}}
+quizData.forEach(m => answers[m.num] = {});
+
+let overallSet = null;
+let overallAnswers = {};
+const TOTAL_QUESTIONS = quizData.reduce((sum,m)=>sum+m.questions.length,0);
+
+function scoreFor(mNum){
+  const qs = quizData.find(x=>x.num===mNum).questions;
+  let correct=0, answered=0;
+  qs.forEach((q,i)=>{
+    if(answers[mNum][i] !== undefined){
+      answered++;
+      if(answers[mNum][i] === q.correct) correct++;
+    }
+  });
+  return {correct, answered, total: qs.length};
+}
+
+function scoreOverall(){
+  if(!overallSet) return {correct:0, answered:0, total:0};
+  let correct=0, answered=0;
+  overallSet.forEach((q,i)=>{
+    if(overallAnswers[i] !== undefined){
+      answered++;
+      if(overallAnswers[i] === q.correct) correct++;
+    }
+  });
+  return {correct, answered, total: overallSet.length};
+}
+
+function shuffleArr(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+function buildOverallSet(n){
+  let all = [];
+  quizData.forEach(m=>{
+    m.questions.forEach(q=>{
+      all.push(Object.assign({}, q, {mNum:m.num, mTitle:m.title}));
+    });
+  });
+  shuffleArr(all);
+  overallSet = n ? all.slice(0, n) : all;
+  overallAnswers = {};
+}
+
+function startOverall(n){
+  buildOverallSet(n);
+  currentModule = 'overall';
+  renderNav();
+  renderMain();
+  window.scrollTo(0,0);
+}
+
+function reshuffleOverall(){
+  const n = overallSet ? overallSet.length : null;
+  buildOverallSet(n===TOTAL_QUESTIONS ? null : n);
+  renderMain();
+  window.scrollTo(0,0);
+}
+
+function renderNav(){
+  const nav = document.getElementById('sidebar');
+  let html = `<div class="brand">
+      <div class="code">GED0073</div>
+      <h1>Logic Quiz Bank</h1>
+      <div class="sub">10 modules · ${TOTAL_QUESTIONS} questions · instant feedback</div>
+    </div>
+    <button class="nav-item ${currentModule===0?'active':''}" onclick="goHome()">
+      <span class="badge">&equiv;</span> Home
+    </button>
+    <button class="nav-item overall ${currentModule==='overall'?'active':''}" onclick="currentModule==='overall'?null:startOverall(null)">
+      <span class="badge">&#9733;</span> Overall Quiz
+    </button>
+    <div class="nav-divider"></div>`;
+  quizData.forEach(m=>{
+    const s = scoreFor(m.num);
+    const done = s.answered === s.total;
+    html += `<button class="nav-item ${currentModule===m.num?'active':''} ${done?'done':''}" onclick="selectModule(${m.num})">
+      <span class="badge">${m.num}</span> ${m.title}
+      <span class="score-pill">${s.answered}/${s.total}</span>
+    </button>`;
+  });
+  nav.innerHTML = html;
+}
+
+function goHome(){ currentModule = 0; renderNav(); renderMain(); window.scrollTo(0,0); }
+function selectModule(n){ currentModule = n; renderNav(); renderMain(); window.scrollTo(0,0); }
+
+function renderHome(){
+  let totalAns=0, totalCorrect=0;
+  quizData.forEach(m=>{ const s=scoreFor(m.num); totalAns+=s.answered; totalCorrect+=s.correct; });
+
+  let html = `
+  <div class="hero">
+    <div class="eyebrow">Self-check quiz bank</div>
+    <h2 class="title">Test Yourself, Module by Module — or All at Once</h2>
+    <p class="deck">Question formats matched to your actual exam style: figure/mood identification, major/minor/middle term ID, quantity of underlined terms, conversion/obversion/contraposition (including the "no contrapositive" trap), conditional/disjunctive/conjunctive syllogism validity, and symbolic truth-value evaluation (∙ ν ⊃ ≡ ~).</p>
+  </div>
+  <div class="overview-card hero-card">
+    <div class="eyebrow purple">Exam Simulation</div>
+    <h3 style="margin:6px 0;font-family:Georgia,serif;font-size:20px;">Overall Quiz — Mixed From All 10 Modules</h3>
+    <div class="deck">Randomly shuffled questions pulled from every module, tagged so you know where each one came from. Pick a length:</div>
+    <div class="btnrow">
+      <button class="startbtn ghost" onclick="startOverall(20)">Quick — 20 questions</button>
+      <button class="startbtn ghost" onclick="startOverall(50)">Standard — 50 questions</button>
+      <button class="startbtn ghost" onclick="startOverall(null)">Full — all ${TOTAL_QUESTIONS} questions</button>
+    </div>
+  </div>
+  <div class="scorebar">
+    <div><div class="num">${totalCorrect}/${totalAns||0}</div><div class="lbl">correct so far (per-module)</div></div>
+    <div class="track"><div class="fill" style="width:${TOTAL_QUESTIONS? (totalAns/TOTAL_QUESTIONS*100):0}%"></div></div>
+    <div class="lbl">${totalAns}/${TOTAL_QUESTIONS} answered</div>
+  </div>
+  `;
+  quizData.forEach(m=>{
+    const s = scoreFor(m.num);
+    html += `<div class="overview-card">
+      <div class="eyebrow">Module ${m.num}</div>
+      <h3 style="margin:6px 0;font-family:Georgia,serif;font-size:19px;">${m.title}</h3>
+      <div class="type-tags">${m.types.map(t=>`<span class="type-tag">${t}</span>`).join('')}</div>
+      <div style="margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--chalk-dim);">
+        ${s.total} questions · ${s.answered}/${s.total} answered · ${s.correct} correct
+      </div>
+      <button class="startbtn" onclick="selectModule(${m.num})">${s.answered>0?'Continue Quiz':'Start Quiz'} &rarr;</button>
+    </div>`;
+  });
+  document.getElementById('main').innerHTML = html;
+}
+
+function renderModuleQuiz(m){
+  const qs = m.questions;
+  const s = scoreFor(m.num);
+  let html = `
+  <div class="hero">
+    <div class="eyebrow">Module ${m.num} of 10</div>
+    <h2 class="title">${m.title}</h2>
+    <div class="deck">Question types: ${m.types.join(' · ')}</div>
+  </div>
+  <div class="scorebar">
+    <div><div class="num">${s.correct}/${s.answered||0}</div><div class="lbl">correct</div></div>
+    <div class="track"><div class="fill" style="width:${s.total? (s.answered/s.total*100):0}%"></div></div>
+    <div class="lbl">${s.answered}/${s.total}</div>
+    <button class="resetbtn" onclick="resetModule(${m.num})">Reset</button>
+  </div>
+  `;
+
+  qs.forEach((q,i)=>{
+    html += renderQuestionCard(q, i, qs.length, answers[m.num][i], (oi)=>`pickAnswer(${m.num},${i},${oi})`);
+  });
+
+  const idx = quizData.findIndex(x=>x.num===m.num);
+  const prevM = idx>0 ? quizData[idx-1].num : null;
+  const nextM = idx<quizData.length-1 ? quizData[idx+1].num : null;
+  html += `<div class="footer-nav">
+    <button class="navbtn" onclick="${prevM?`selectModule(${prevM})`:'goHome()'}">&larr; ${prevM?'Module '+prevM:'Home'}</button>
+    <button class="navbtn" onclick="${nextM?`selectModule(${nextM})`:'goHome()'}">${nextM?'Module '+nextM:'Home'} &rarr;</button>
+  </div>`;
+
+  document.getElementById('main').innerHTML = html;
+}
+
+function renderOverallQuiz(){
+  if(!overallSet) buildOverallSet(null);
+  const s = scoreOverall();
+  let html = `
+  <div class="hero">
+    <div class="eyebrow purple">Overall Quiz</div>
+    <h2 class="title">Mixed Exam Simulation</h2>
+    <div class="deck">${overallSet.length} questions, randomly shuffled across all 10 modules. Each question shows which module it's from.</div>
+  </div>
+  <div class="scorebar">
+    <div><div class="num">${s.correct}/${s.answered||0}</div><div class="lbl">correct</div></div>
+    <div class="track"><div class="fill" style="width:${s.total? (s.answered/s.total*100):0}%"></div></div>
+    <div class="lbl">${s.answered}/${s.total}</div>
+    <button class="resetbtn" onclick="reshuffleOverall()">Reshuffle &amp; Restart</button>
+  </div>
+  `;
+
+  overallSet.forEach((q,i)=>{
+    html += renderQuestionCard(q, i, overallSet.length, overallAnswers[i], (oi)=>`pickOverallAnswer(${i},${oi})`, `Module ${q.mNum} · ${q.mTitle}`);
+  });
+
+  html += `<div class="footer-nav">
+    <button class="navbtn" onclick="goHome()">&larr; Home</button>
+    <button class="navbtn" onclick="reshuffleOverall()">Reshuffle &amp; Restart</button>
+  </div>`;
+
+  document.getElementById('main').innerHTML = html;
+}
+
+function renderQuestionCard(q, i, total, picked, onClickFn, modTag){
+  const isAnswered = picked !== undefined;
+  let html = `<div class="qcard">
+    <div class="qmeta"><span>Question ${i+1} of ${total}</span>${modTag?`<span class="modtag">${modTag}</span>`:''}</div>
+    <div class="qtext">${q.q}</div>
+    <div class="options">`;
+  q.options.forEach((opt,oi)=>{
+    let cls = 'opt';
+    if(isAnswered){
+      cls += ' locked';
+      if(oi === q.correct) cls += ' correct';
+      else if(oi === picked) cls += ' wrong';
+      else cls += ' dim';
+    }
+    html += `<button class="${cls}" onclick="${onClickFn(oi)}" ${isAnswered?'disabled':''}>
+      <span class="letter">${String.fromCharCode(65+oi)}</span> ${opt}
+    </button>`;
+  });
+  html += `</div>
+    <div class="explain ${isAnswered?'show':''}">${isAnswered ? q.explain : ''}</div>
+  </div>`;
+  return html;
+}
+
+function pickAnswer(mNum,qIndex,optIndex){
+  answers[mNum][qIndex] = optIndex;
+  renderNav();
+  renderMain();
+}
+
+function pickOverallAnswer(qIndex,optIndex){
+  overallAnswers[qIndex] = optIndex;
+  renderMain();
+}
+
+function resetModule(mNum){
+  answers[mNum] = {};
+  renderNav();
+  renderMain();
+}
+
+function renderMain(){
+  if(currentModule === 0){ renderHome(); }
+  else if(currentModule === 'overall'){ renderOverallQuiz(); }
+  else { renderModuleQuiz(quizData.find(x=>x.num===currentModule)); }
+}
+
+renderNav();
+renderMain();
+</script>
+</body>
+</html>
